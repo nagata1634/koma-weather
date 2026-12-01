@@ -1,0 +1,16 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Id": "io.github.nagata1634.koma.weather",
+    "Name": "Koma Weather",
+    "Name[ja]": "コマの天気",
+    "Description": "Weather whose main message depends on its size",
+    "Description[ja]": "大きさごとに主役が変わる天気",
+    "Icon": "weather-clouds",
+    "Category": "Environment and Weather",
+    "License": "MIT",
+    "Version": "0.1"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0",
+  "X-Koma": { "version": 1, "sizes": ["4x2", "2x1", "2x4", "4x4", "6x4"] }
+}
