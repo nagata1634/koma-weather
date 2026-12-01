@@ -8,6 +8,7 @@ import org.kde.plasma.plasma5support as P5Support
 
 KCM.SimpleKCM {
     id: page
+    property alias cfg_useCurrent: useCurrent.checked
     property string cfg_placeName
     property string cfg_lat
     property string cfg_lon
@@ -36,6 +37,7 @@ KCM.SimpleKCM {
         runner.connectSource("python3 -B '" + program.replace(/'/g, "'\\''") + "' search " + text)
     }
     Kirigami.FormLayout {
+        QQC2.CheckBox { id: useCurrent; text: i18n("現在地を使う（システムの位置情報。取れないときは下の場所）") }
         QQC2.Label { Kirigami.FormData.label: i18n("いまの場所:"); text: page.cfg_placeName || i18n("まだ選んでいません") }
         RowLayout {
             Kirigami.FormData.label: i18n("地名で探す:")

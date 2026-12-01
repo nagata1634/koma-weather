@@ -2,6 +2,7 @@
 <kcfg xmlns="http://www.kde.org/standards/kcfg/1.0">
   <kcfgfile name=""/>
   <group name="General">
+    <entry name="useCurrent" type="Bool"><default>false</default></entry>
     <entry name="placeName" type="String"><default></default></entry>
     <entry name="lat" type="String"><default></default></entry>
     <entry name="lon" type="String"><default></default></entry>

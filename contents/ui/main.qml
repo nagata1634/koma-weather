@@ -14,8 +14,14 @@ PlasmoidItem {
 
     property var data_: null
     property string problem: ""
-    readonly property bool placed: Plasmoid.configuration.lat !== "" && Plasmoid.configuration.lon !== ""
+    readonly property bool fixed: Plasmoid.configuration.lat !== "" && Plasmoid.configuration.lon !== ""
+    property var current: null // 現在地 {lat, lon}。保存しない
+    property bool lost: false  // 現在地が取れなかった
+    readonly property bool useHere: Plasmoid.configuration.useCurrent && current !== null
+    readonly property bool placed: useHere || (fixed && (!Plasmoid.configuration.useCurrent || lost))
+    readonly property string placeName: useHere ? i18n("現在地") : Plasmoid.configuration.placeName
     readonly property var place: {
+        if (useHere) return { lat: current.lat, lon: current.lon }
         const c = Plasmoid.configuration, p = { lat: Number(c.lat), lon: Number(c.lon) }
         if (/^[A-Z]{2}$/.test(c.country)) p.country = c.country
         if (/^\d{6}$/.test(c.jma)) p.jma = c.jma
@@ -23,6 +29,23 @@ PlasmoidItem {
         return p
     }
     onPlaceChanged: refresh()
+    onPlacedChanged: refresh()
+    Loader {
+        id: hereLoader
+        active: Plasmoid.configuration.useCurrent
+        source: active ? "Here.qml" : ""
+        onActiveChanged: { root.current = null; root.lost = false }
+        onStatusChanged: if (status === Loader.Error) root.lost = true
+        Connections {
+            target: hereLoader.item
+            ignoreUnknownSignals: true
+            function onFound(lat, lon) {
+                root.lost = false
+                if (!root.current || root.current.lat !== lat || root.current.lon !== lon) root.current = { lat: lat, lon: lon }
+            }
+            function onFailed() { if (!root.current) root.lost = true }
+        }
+    }
 
     // 引数は encodeURIComponent して、シェルの特別な文字を残さない
     function quoted(text) { return "'" + encodeURIComponent(text).replace(/'/g, "%27") + "'" }
@@ -80,7 +103,7 @@ PlasmoidItem {
         ].filter(r => r.text)
     }
 
-    toolTipSubText: data_ ? Plasmoid.configuration.placeName + "\n" + data_.credit : ""
+    toolTipSubText: data_ ? placeName + "\n" + data_.credit : ""
 
     fullRepresentation: Item {
         id: full
@@ -96,7 +119,7 @@ PlasmoidItem {
             visible: !root.data_
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            text: !root.placed ? i18n("設定で場所を選んでください") : root.problem || i18n("予報を読んでいます")
+            text: !root.placed ? (Plasmoid.configuration.useCurrent ? (root.lost ? i18n("現在地が分かりません。設定で地名を選ぶと、代わりに使います") : i18n("現在地を調べています")) : i18n("設定で場所を選んでください")) : root.problem || i18n("予報を読んでいます")
         }
         Loader {
             anchors.fill: parent
@@ -114,7 +137,7 @@ PlasmoidItem {
             font: Kirigami.Theme.smallFont
             opacity: 0.7
             color: root.problem ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
-            text: root.problem || (Plasmoid.configuration.placeName ? Plasmoid.configuration.placeName + " ・ " : "") + (root.data_?.credit ?? "")
+            text: root.problem || (root.placeName ? root.placeName + " ・ " : "") + (root.data_?.credit ?? "")
         }
     }
 
