@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 nagata1634
 // SPDX-License-Identifier: MIT
-// 天気の駒。大きさごとに主役が 1 つ: 最小=次の変化 / 横長=今日の流れ / 縦長=一週間 / 大=今日の判断 / 最大=全部
+// 天気の駒。大きさごとに主役が 1 つ: 最小=次の変化 / 横長=今日の流れ / 縦長=一週間 / 大=いまの天気 / 最大=全部
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
@@ -92,17 +92,6 @@ PlasmoidItem {
         const d = new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)))
         return Qt.locale().dayName(d.getDay(), Locale.ShortFormat)
     }
-    function adviceRows() {
-        const a = data_?.advice
-        if (!a) return []
-        const day = a.laundry_day === "tomorrow" ? i18n("明日") + " " : ""
-        return [
-            { icon: "weather-showers", name: i18n("傘"), text: ({ yes: i18n("持つ"), maybe: i18n("折りたたみ"), no: i18n("いらない") })[a.umbrella], note: a.pop === null ? "" : a.pop + "%" },
-            { icon: "applications-graphics", name: i18n("服装"), text: ({ heavy: i18n("厚手のコート"), coat: i18n("コート"), jacket: i18n("上着"), long: i18n("長そで"), short: i18n("半そで") })[a.wear], note: a.low === null ? "" : i18n("最低 %1°", a.low) },
-            { icon: "weather-clear", name: i18n("洗濯"), text: ({ out: day + i18n("外に干せる"), maybe: day + i18n("短い時間なら外"), in: day + i18n("部屋干し") })[a.laundry], note: "" },
-        ].filter(r => r.text)
-    }
-
     toolTipSubText: data_ ? placeName + "\n" + data_.credit : ""
 
     fullRepresentation: Item {
@@ -111,7 +100,7 @@ PlasmoidItem {
         Layout.preferredHeight: Kirigami.Units.gridUnit * 12
         readonly property bool isWide: width >= 330
         readonly property bool isHigh: height >= 180
-        readonly property string mode: !isHigh && !isWide ? "change" : !isHigh || (isWide && height < 300) ? "flow" : !isWide ? "week" : width >= 600 ? "all" : "advice"
+        readonly property string mode: !isHigh && !isWide ? "change" : !isHigh || (isWide && height < 300) ? "flow" : !isWide ? "week" : width >= 600 ? "all" : "now"
 
         PC.Label {
             anchors.centerIn: parent
@@ -126,7 +115,7 @@ PlasmoidItem {
             anchors.margins: Kirigami.Units.smallSpacing * 2
             anchors.bottomMargin: (foot.visible ? foot.implicitHeight : 0) + Kirigami.Units.smallSpacing
             active: !!root.data_
-            sourceComponent: ({ change: changeView, flow: flowView, week: weekView, advice: adviceView, all: allView })[full.mode]
+            sourceComponent: ({ change: changeView, flow: flowView, week: weekView, now: nowView, all: allView })[full.mode]
         }
         PC.Label {
             id: foot
@@ -165,10 +154,10 @@ PlasmoidItem {
     Component { id: flowView; FlowGraph { weather: root } }
     Component { id: weekView; WeekList { weather: root } }
     Component {
-        id: adviceView
+        id: nowView
         ColumnLayout {
             spacing: Kirigami.Units.largeSpacing
-            AdviceList { weather: root; Layout.fillWidth: true; Layout.fillHeight: true }
+            NowView { weather: root; Layout.fillWidth: true; Layout.fillHeight: true }
             FlowGraph { weather: root; Layout.fillWidth: true; Layout.preferredHeight: parent.height * 0.38; compact: true }
         }
     }
@@ -180,7 +169,7 @@ PlasmoidItem {
             FlowGraph { weather: root; Layout.fillWidth: true; Layout.preferredHeight: parent.height * 0.36 }
             RowLayout {
                 spacing: Kirigami.Units.largeSpacing * 2
-                AdviceList { weather: root; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1 }
+                NowView { weather: root; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1 }
                 WeekList { weather: root; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1 }
             }
         }
