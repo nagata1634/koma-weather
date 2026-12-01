@@ -29,6 +29,9 @@ m = met_norway.shape({"properties": {"timeseries": [ser(h, "next_1_hours") for h
 assert len(m["week"]) == 7 and m["hours"][0]["pop"] is None and m["week"][0]["kind"] == "r"
 d = weather.collect({"lat": 48.86, "lon": 2.35, "use": ["met-norway", "open-meteo"]}); assert d["source"] == "Open-Meteo" and d["failed"]  # 連絡先なしでは使わない
 d = weather.collect({"lat": 48.86, "lon": 2.35, "use": ["nws", "open-meteo"]}); assert d["source"] == "Open-Meteo" and d["failed"]  # 範囲外は次へ
+for q, a in (("札幌", "北海道"), ("横浜", "神奈川県"), ("大阪", "大阪府"), ("名古屋", "愛知県"), ("London", None)):
+    r = open_meteo.search(q); assert r and (not a or r[0]["admin"] == a), (q, r[:2])
+print("東京", [(x["name"], x["admin"]) for x in open_meteo.search("東京")[:2]])
 print("取得元も合格")
 if "--japan" in sys.argv:
     bad, ok = [], 0

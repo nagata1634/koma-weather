@@ -26,10 +26,17 @@ def kind(code):
 
 
 def search(name, lang="ja"):
-    """地名 → 候補 [{name, admin, country, lat, lon, tz}]"""
-    d = get(PLACES, name=name, count=10, language=lang, format="json")
+    """地名 → 候補（人口の多い順）[{name, admin, country, lat, lon, tz}]。漢字は「市」「都」などを付けた形でも探す"""
+    name = name.strip()
+    tries = [name]
+    if any("\u4e00" <= c <= "\u9fff" for c in name) and name[-1] not in "市区町村都府県":
+        tries += [name + x for x in "市都町村"]
+    found = {}
+    for n in tries:
+        for x in get(PLACES, name=n, count=10, language=lang, format="json").get("results", []):
+            found[x["id"]] = x
     return [{"name": x["name"], "admin": x.get("admin1", ""), "country": x.get("country_code", ""), "lat": x["latitude"], "lon": x["longitude"], "tz": x.get("timezone")}
-            for x in d.get("results", [])]
+            for x in sorted(found.values(), key=lambda x: -(x.get("population") or 0))]
 
 
 def shape(d, now=None):
