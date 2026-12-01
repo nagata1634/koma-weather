@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 nagata1634
+# SPDX-License-Identifier: MIT
 import json, sys
 from datetime import datetime, timedelta
 import jma

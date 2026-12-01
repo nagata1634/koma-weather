@@ -1,5 +1,8 @@
+# SPDX-FileCopyrightText: 2026 nagata1634
+# SPDX-License-Identifier: MIT
 """気象庁の予報を、駒が使う形にそろえる（取得と変換だけ。表示も保存もしない）。出典: 気象庁ホームページ。
 公式の API ではないので、形が違えば例外にして、呼ぶ側が前の分と「取得できず」を出す。"""
+import functools
 import json
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -96,7 +99,7 @@ def next_change(hs, now):
     ahead = [h for h in hs if datetime.fromisoformat(h["at"]) + timedelta(hours=3) > now]
     for a, b in zip(ahead, ahead[1:]):
         if a["kind"] != b["kind"]:
-            return {"at": b["at"], "from": a["text"], "to": b["text"]}
+            return {"at": b["at"], "from": a["kind"], "to": b["kind"]}
     return None
 
 
@@ -107,5 +110,27 @@ def collect(office, region, week_area, week_point, temp_point=None, now=None):
     hs = hours(h, pops)
     points = [a["area"]["code"] for a in f[0]["timeSeries"][2]["areas"]]
     order = points.index(temp_point) if temp_point in points else 0
-    return {"source": "気象庁", "issued": f[0]["reportDatetime"], "office": f[0]["publishingOffice"], "point": h["pointTimeSeries"].get("pointNameJP"),
+    return {"source": "気象庁", "credit": "気象庁ホームページの予報を加工して作成", "credit_url": "https://www.jma.go.jp/bosai/forecast/", "tz": "Asia/Tokyo", "issued": f[0]["reportDatetime"], "office": f[0]["publishingOffice"], "point": h["pointTimeSeries"].get("pointNameJP"),
             "days": ds, "hours": hs, "week": fill_first(weekly(f, week_area, week_point), f, pops, order), "change": next_change(hs, now)}
+
+
+@functools.lru_cache(maxsize=1)
+def regions():
+    """選べる区域 [{code, name, office, office_name}]"""
+    a = get("/common/const/area.json")
+    return [{"code": c, "name": v["name"], "office": v["parent"], "office_name": a["offices"][v["parent"]]["name"]} for c, v in a["class10s"].items()]
+
+
+# 予報のファイルが別の官署の名前で出る所
+FILES = {"014030": "014100", "460040": "460100"}
+
+
+def collect_region(region, office=None, now=None):
+    """区域だけから。週間の区域と地点は、番号が合えばそれ、無ければ並びの最初"""
+    office = office or next(r["office"] for r in regions() if r["code"] == region)
+    f = get(f"/forecast/data/forecast/{FILES.get(office, office)}.json")
+    ts = f[1]["timeSeries"]
+    areas = [a["area"]["code"] for a in ts[0]["areas"]]
+    i = next((n for n, c in enumerate(areas) if c in (region, office)), 0)
+    points = [a["area"]["code"] for a in ts[1]["areas"]]
+    return collect(FILES.get(office, office), region, areas[i], points[min(i, len(points) - 1)], now=now)
