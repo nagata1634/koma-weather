@@ -7,6 +7,10 @@ Weather whose main message changes with its size: the sky now in 1×1, hours ahe
 
 ![Koma Weather](store/gallery.png)
 
+Every size (columns × rows on the koma grid):
+
+![Every size](store/sizes/sizes.png)
+
 Sizes on the koma grid: 1×1, 2×2, 4×2, 4×4, 6×2, 2×4, 6×4 (columns × rows). On a normal desktop, resize it freely.
 
 - Settings: pick a place by name, or use the current location.
@@ -44,6 +48,8 @@ License: MIT. A hobby project; replies may be slow.
 大きさごとに主役が変わる天気。1×1 は今の空、4×2 はこの先の時間ごと、4×4 は 1 週間。鍵・登録なし。
 
 koma のマス目での大きさ: 1×1, 2×2, 4×2, 4×4, 6×2, 2×4, 6×4（列×行）。普通のデスクトップでは自由な大きさで使えます。
+
+![大きさごとの見え方](store/sizes/sizes.png)
 
 - 設定: 場所を名前で選ぶか、現在地を使う
 - 取得元は国ごと（どれも無料・鍵なし）: 日本は気象庁、アメリカは NWS、ドイツは Bright Sky、ほかは Open-Meteo。条件は [weather/README.md](weather/README.md)
