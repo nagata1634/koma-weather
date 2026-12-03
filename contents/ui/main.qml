@@ -7,6 +7,7 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PC
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.kirigami as Kirigami
+import "code/core.js" as Core
 
 PlasmoidItem {
     id: root
@@ -19,7 +20,8 @@ PlasmoidItem {
     property bool lost: false  // 現在地が取れなかった
     readonly property bool useHere: Plasmoid.configuration.useCurrent && current !== null
     readonly property bool placed: useHere || (fixed && (!Plasmoid.configuration.useCurrent || lost))
-    readonly property string placeName: useHere ? i18n("現在地") : Plasmoid.configuration.placeName
+    property string hereName: "" // 現在地の地名（取れなければ「現在地」）
+    readonly property string placeName: useHere ? (hereName || i18n("現在地")) : Plasmoid.configuration.placeName
     readonly property var place: {
         if (useHere) return { lat: current.lat, lon: current.lon }
         const c = Plasmoid.configuration, p = { lat: Number(c.lat), lon: Number(c.lon) }
@@ -53,6 +55,21 @@ PlasmoidItem {
         if (!placed) return
         const program = Qt.resolvedUrl("../bin/cli.py").toString().replace("file://", "")
         runner.connectSource("python3 -B '" + program.replace(/'/g, "'\\''") + "' get " + quoted(JSON.stringify(place)))
+    }
+    // 現在地の地名を引く（位置が変わったときだけ）
+    onCurrentChanged: {
+        root.hereName = ""
+        if (!current) return
+        const program = Qt.resolvedUrl("../bin/cli.py").toString().replace("file://", "")
+        namer.connectSource("python3 -B '" + program.replace(/'/g, "'\\''") + "' where " + quoted(JSON.stringify(current)))
+    }
+    P5Support.DataSource {
+        id: namer
+        engine: "executable"
+        onNewData: (source, result) => {
+            disconnectSource(source)
+            try { const d = JSON.parse(result.stdout); if (d.name) root.hereName = d.name } catch (e) {}
+        }
     }
     P5Support.DataSource {
         id: runner
@@ -100,58 +117,96 @@ PlasmoidItem {
         Layout.preferredHeight: Kirigami.Units.gridUnit * 12
         readonly property bool isWide: width >= 330
         readonly property bool isHigh: height >= 180
-        readonly property string mode: !isHigh && !isWide ? "change" : !isHigh || (isWide && height < 300) ? "flow" : !isWide ? "week" : width >= 600 ? "all" : "now"
+        // 大きさは 7 種（core/grid.js の sizeName）。最小=今の気温 / 小=今と次の変化 / 中=流れ / 大・最大=全部 / 横長=今と流れ / 縦長=週
+        readonly property string size: Core.sizeName(width, height)
+        readonly property string mode: ({ tiny: "tiny", small: "change", medium: "flow", large: "all", huge: "all", wide: "wide", tall: "week" })[size]
 
-        PC.Label {
+        ColumnLayout {
             anchors.centerIn: parent
             width: parent.width - 16
             visible: !root.data_
+            PC.Label {
+            Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             text: !root.placed ? (Plasmoid.configuration.useCurrent ? (root.lost ? i18n("現在地が分かりません。設定で地名を選ぶと、代わりに使います") : i18n("現在地を調べています")) : i18n("設定で場所を選んでください")) : root.problem || i18n("予報を読んでいます")
+            }
+            PC.Button {
+                Layout.alignment: Qt.AlignHCenter
+                visible: !root.placed && !(Plasmoid.configuration.useCurrent && !root.lost)
+                icon.name: "configure"
+                text: i18n("設定を開く")
+                onClicked: Plasmoid.internalAction("configure").trigger()
+            }
+        }
+        // 右上に場所の名前（現在地なら地名）
+        RowLayout {
+            id: where
+            visible: !!root.data_ && root.placeName !== "" && full.mode !== "change" && full.mode !== "tiny"
+            anchors { right: parent.right; top: parent.top; margins: Kirigami.Units.smallSpacing * 2 }
+            width: Math.min(implicitWidth, parent.width * 0.6)
+            spacing: 2
+            Kirigami.Icon { source: root.useHere ? "mark-location" : "go-home"; Layout.preferredWidth: Kirigami.Units.iconSizes.small; Layout.preferredHeight: Kirigami.Units.iconSizes.small }
+            PC.Label { Layout.fillWidth: true; text: root.placeName; textFormat: Text.PlainText; elide: Text.ElideRight; font.weight: Font.DemiBold; color: Kirigami.Theme.highlightColor }
         }
         Loader {
             anchors.fill: parent
             anchors.margins: Kirigami.Units.smallSpacing * 2
+            anchors.topMargin: Kirigami.Units.smallSpacing * 2 + (where.visible ? where.implicitHeight + Kirigami.Units.smallSpacing : 0)
             anchors.bottomMargin: (foot.visible ? foot.implicitHeight : 0) + Kirigami.Units.smallSpacing
             active: !!root.data_
-            sourceComponent: ({ change: changeView, flow: flowView, week: weekView, now: nowView, all: allView })[full.mode]
+            sourceComponent: ({ tiny: tinyView, change: changeView, flow: flowView, week: weekView, now: nowView, all: allView, wide: wideView })[full.mode]
         }
         PC.Label {
             id: foot
-            visible: !!root.data_ && (full.mode !== "change" || root.problem !== "")
+            visible: !!root.data_ && ((full.mode !== "change" && full.mode !== "tiny") || root.problem !== "")
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Kirigami.Units.smallSpacing }
             horizontalAlignment: Text.AlignRight
             elide: Text.ElideRight
             font: Kirigami.Theme.smallFont
             opacity: 0.7
             color: root.problem ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
-            text: root.problem || (root.placeName ? root.placeName + " ・ " : "") + (root.data_?.credit ?? "")
+            text: root.problem || (root.placeName && !where.visible ? root.placeName + " ・ " : "") + (root.data_?.credit ?? "")
         }
     }
 
+    // 最小: 絵と今の気温だけ
+    Component {
+        id: tinyView
+        ColumnLayout {
+            spacing: 0
+            Kirigami.Icon { source: root.icon(root.data_.hours[0].kind, root.data_.hours[0].at); Layout.fillWidth: true; Layout.fillHeight: true }
+            PC.Label { Layout.alignment: Qt.AlignHCenter; text: root.data_.hours[0].temp + "°"; font.pixelSize: 22; font.weight: Font.DemiBold }
+        }
+    }
+    // 小: 今の天気と気温を大きく、その下に次の変化
     Component {
         id: changeView
-        RowLayout {
-            Kirigami.Icon {
-                source: root.icon(root.data_.change ? root.data_.change.to : root.data_.hours[0].kind, root.data_.change?.at ?? root.data_.hours[0].at)
-                Layout.fillHeight: true
-                Layout.preferredWidth: Math.min(height, parent.width * 0.4)
+        ColumnLayout {
+            spacing: 0
+            RowLayout {
+                Layout.fillWidth: true; Layout.fillHeight: true
+                Kirigami.Icon { source: root.icon(root.data_.hours[0].kind, root.data_.hours[0].at); Layout.fillHeight: true; Layout.preferredWidth: Kirigami.Units.iconSizes.huge; Layout.maximumHeight: Kirigami.Units.iconSizes.huge }
+                PC.Label { Layout.fillWidth: true; text: root.data_.hours[0].temp + "°"; font.pixelSize: 40; minimumPixelSize: 18; fontSizeMode: Text.HorizontalFit; font.weight: Font.DemiBold }
             }
-            ColumnLayout {
-                spacing: 0
-                PC.Label {
-                    Layout.fillWidth: true; Layout.fillHeight: true
-                    text: root.changeText()
-                    font.weight: Font.DemiBold
-                    font.pixelSize: 22; minimumPixelSize: 11; fontSizeMode: Text.Fit
-                    wrapMode: Text.Wrap; verticalAlignment: Text.AlignVCenter
-                }
-                PC.Label { text: i18n("いま %1°", root.data_.hours[0].temp); opacity: 0.8 }
+            PC.Label {
+                Layout.fillWidth: true
+                text: root.changeText()
+                wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                font.weight: Font.DemiBold
             }
         }
     }
     Component { id: flowView; FlowGraph { weather: root } }
+    // 横長: 左に今の天気、右に時間ごとの流れ
+    Component {
+        id: wideView
+        RowLayout {
+            spacing: Kirigami.Units.largeSpacing * 2
+            NowView { weather: root; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1 }
+            FlowGraph { weather: root; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 2 }
+        }
+    }
     Component { id: weekView; WeekList { weather: root } }
     Component {
         id: nowView

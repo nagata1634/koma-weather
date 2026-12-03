@@ -3,6 +3,8 @@
 """駒から呼ぶ入口。答えは JSON 1 行。引数は encodeURIComponent した JSON か文字。
   cli.py get '<場所の JSON>'    予報（25 分は控えを使う。取れなければ古い控えに stale を付ける）
   cli.py search '<地名>'        場所の候補
+  cli.py where '<{lat, lon}>'   現在地の地名（OpenStreetMap の Nominatim に、約 1km に丸めた位置だけを送る。
+                                同じ場所は 30 日控えを使い、問い合わせない）
 """
 import hashlib
 import json
@@ -50,12 +52,41 @@ def get(place):
     return d
 
 
+WHERE = "https://nominatim.openstreetmap.org/reverse"
+NAME_KEEP = 30 * 24 * 3600
+
+
+def where(place):
+    """市区町村の名前。日本なら「静岡県 磐田市」のように都道府県も付ける"""
+    import common
+    lat, lon = common.point(place)
+    path = cache_path(f"where:{lat:.2f},{lon:.2f}")
+    try:
+        if time.time() - os.path.getmtime(path) < NAME_KEEP:
+            with open(path) as f:
+                return json.load(f)
+    except (OSError, ValueError):
+        pass
+    d = common.get(WHERE, format="jsonv2", lat=f"{lat:.2f}", lon=f"{lon:.2f}", zoom=10, layer="address", **{"accept-language": "ja"})
+    a = d.get("address", {})
+    town = a.get("city") or a.get("town") or a.get("village") or a.get("municipality") or a.get("county") or ""
+    area = a.get("province") or a.get("state") or ""
+    name = " ".join(x for x in (area, town) if x) or (d.get("display_name") or "").split(",")[0].strip()
+    out = {"name": name[:40]}
+    with open(path + ".tmp", "w") as f:
+        json.dump(out, f, ensure_ascii=False)
+    os.replace(path + ".tmp", path)
+    return out
+
+
 def main():
     what, text = sys.argv[1], urllib.parse.unquote(sys.argv[2])
     try:
         fixture = os.environ.get("KOMA_WEATHER_FIXTURE")  # 試験用
         if what == "search":
             out = {"places": open_meteo.search(text[:80])}
+        elif what == "where":
+            out = where(json.loads(text))
         else:
             if fixture:
                 with open(fixture) as f:
