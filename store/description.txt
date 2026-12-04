@@ -1,0 +1,12 @@
+Weather whose main message changes with its size: the sky now in 1x1, hours ahead in 4x2, the week in 4x4. No key or account.
+
+Made for koma, a grid desktop for KDE Plasma 6: https://store.kde.org/p/2383378 — it also works on its own as an ordinary widget.
+
+- Settings: pick a place by name, or use the current location.
+- Sources by country (all free, no key): JMA in Japan, NWS in the USA, Bright Sky in Germany, Open-Meteo elsewhere. The source is always shown on the piece.
+- The position sent out is rounded to about 1 km; it refreshes about every 30 minutes.
+
+Source: https://github.com/nagata1634/koma-weather
+
+日本語
+koma（マス目のデスクトップ）のための天気の駒。koma が無くても普通のウィジェットとして動きます。大きさごとに主役が変わります（1×1 は今の空、4×2 はこの先の時間ごと、4×4 は 1 週間）。鍵・登録なし。日本は気象庁、ほかの国はそれぞれの無料の取得元を使います。

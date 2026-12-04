@@ -13,3 +13,4 @@ jobs:
         with: { repository: nagata1634/koma, path: koma, persist-credentials: false }
       - run: KOMA=koma ./build.sh --check && koma/koma check .
       - run: cd weather && python3 -B test_advice.py
+      - run: python3 -I koma/tools/store-kit . --check
